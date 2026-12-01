@@ -24,7 +24,7 @@ class Config:
     DB_PORT = int(os.getenv("DB_PORT", "3306"))
     DB_USER = os.getenv("DB_USER", "root")
     DB_PASSWORD = os.getenv("DB_PASSWORD", "")
-    DB_NAME = os.getenv("DB_NAME", "kampus_notif")
+    DB_NAME = os.getenv("DB_NAME", "campus_notification")
 
     ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
 

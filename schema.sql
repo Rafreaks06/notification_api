@@ -1,5 +1,5 @@
 -- =====================================================================
---  Database: kampus_notif
+--  Database: campus_notification
 --  Dipakai oleh notification_api (Flask) — Materi 8 & 9
 --  Cara import: buka HeidiSQL / phpMyAdmin (Laragon) → jalankan file ini.
 --  Atau lewat terminal:  mysql -u root < schema.sql
@@ -8,9 +8,9 @@
 --  - notifications: tipe JSON diganti LONGTEXT (JSON tidak ada di 10.1)
 -- =====================================================================
 
-CREATE DATABASE IF NOT EXISTS kampus_notif
+CREATE DATABASE IF NOT EXISTS campus_notification
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE kampus_notif;
+USE campus_notification;
 
 -- ---------------------------------------------------------------------
 -- 1. USERS — data user aplikasi.

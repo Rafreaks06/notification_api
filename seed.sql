@@ -4,7 +4,7 @@
 --  User contoh ini TIDAK punya akun Firebase & device, jadi notifikasi
 --  untuk mereka hanya masuk ke database (tidak ada push ke HP).
 -- =====================================================================
-USE kampus_notif;
+USE campus_notification;
 
 INSERT IGNORE INTO users (firebase_uid, email, name, nim, prodi, angkatan, phone, role) VALUES
     ('seed-uid-001', 'budi@kampus.ac.id',  'Budi Santoso',   '2301001', 'Teknik Informatika', 2023, '081200000001', 'mahasiswa'),

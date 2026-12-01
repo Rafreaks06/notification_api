@@ -6,7 +6,7 @@ Satu aplikasi Flask yang melayani dua client:
 ```
  Web Admin (browser) ──fetch + X-API-Key──────────┐
                                                   ▼
-                                         Flask  /api/...  ──► MySQL (kampus_notif)
+                                         Flask  /api/...  ──► MySQL (campus_notification)
                                                   ▲       └─► FCM ──► HP
  Aplikasi Flutter ──http + Bearer Firebase ID token┘
 ```
@@ -81,7 +81,7 @@ docker compose up --build       # Ctrl+C untuk berhenti
 | `docker compose logs -f api` | Lihat log Flask |
 | `docker compose down` | Hentikan (data MySQL tetap ada) |
 | `docker compose down -v` | Hentikan + **hapus data**. Saat `up` berikutnya, `schema.sql`/`seed.sql` di-import ulang |
-| `docker compose exec db mysql -uroot -prahasia kampus_notif` | Masuk ke console MySQL |
+| `docker compose exec db mysql -uroot -prahasia campus_notification` | Masuk ke console MySQL |
 
 ## Endpoint
 

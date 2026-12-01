@@ -53,7 +53,7 @@ services:
       DB_PORT: 3306
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rahasia}
-      DB_NAME: kampus_notif
+      DB_NAME: campus_notification
       ADMIN_API_KEY: ${ADMIN_API_KEY:?Isi ADMIN_API_KEY di file .env (salin dari .env.example)}
       SERVICE_ACCOUNT_FILE: /run/secrets/service_account
       HOST: 0.0.0.0
