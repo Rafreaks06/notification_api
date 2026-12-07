@@ -189,9 +189,10 @@ def get_notification(notification_id):
 def send_notification():
     """Body JSON:
     {
-      "target_type": "user" | "all" | "topic",
+      "target_type": "user" | "all" | "topic" | "prodi",
       "user_id": 1,            ← wajib jika target_type = "user"
       "topic": "kelas",        ← wajib jika target_type = "topic"
+      "prodi": "Sistem Informasi", ← wajib jika target_type = "prodi"
       "title": "Judul",
       "body": "Isi pesan",
       "image": "https://...",  ← opsional
@@ -210,8 +211,8 @@ def send_notification():
     data = body.get("data") or {}
 
     errors = {}
-    if target_type not in ("user", "all", "topic"):
-        errors["target_type"] = "Harus 'user', 'all', atau 'topic'"
+    if target_type not in ("user", "all", "topic", "prodi"):
+        errors["target_type"] = "Harus 'user', 'all', 'topic', atau 'prodi'"
     if not title:
         errors["title"] = "Judul wajib diisi"
     if not text:
@@ -222,6 +223,8 @@ def send_notification():
         errors["topic"] = "Nama topic wajib diisi"
     if target_type == "user" and not isinstance(body.get("user_id"), int):
         errors["user_id"] = "user_id (angka) wajib diisi"
+    if target_type == "prodi" and not str(body.get("prodi", "")).strip():
+        errors["prodi"] = "Nama prodi wajib diisi"
     if errors:
         return error("Data tidak valid", 422, errors)
 
@@ -231,6 +234,11 @@ def send_notification():
         if user is None:
             return error("User tujuan tidak ditemukan", 404)
         recipients, target = [user["id"]], user["email"]
+    elif target_type == "prodi":
+        prodi = str(body.get("prodi", "")).strip()
+        recipients = [r["id"] for r in query_all(
+            "SELECT id FROM users WHERE prodi = %s AND is_active = 1", (prodi,))]
+        target = prodi
     else:
         # "all" dan "topic": semua user aktif dianggap penerima,
         # karena aplikasi otomatis subscribe ke topic "kelas".
