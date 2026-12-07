@@ -88,10 +88,33 @@ docker compose up --build       # Ctrl+C untuk berhenti
 | Untuk | Header | Endpoint |
 |---|---|---|
 | Umum | – | `GET /api/health` |
-| Web admin | `X-API-Key` | `GET /api/stats`, `GET/PUT/DELETE /api/users[/<id>]`, `GET /api/prodi`, `GET/DELETE /api/devices[/<id>]`, `GET/POST /api/notifications`, `GET /api/notifications/<id>` |
+| Web admin | `X-API-Key` | `GET /api/stats`, `GET/PUT/DELETE /api/users[/<id>]`, `GET /api/prodi`, `GET/DELETE /api/devices[/<id>]`, `GET/POST /api/notifications`, `GET /api/notifications/<id>`, `GET /api/users/<id>/notifications` |
 | Aplikasi | `Authorization: Bearer <Firebase ID token>` | `POST /api/me/login`, `GET/PUT /api/me`, `POST/DELETE /api/me/devices`, `GET /api/me/notifications`, `PATCH /api/me/notifications/<id>/read`, `PATCH /api/me/notifications/read-all` |
 
 Rincian tiap endpoint ada di docstring `routes/admin_api.py` dan `routes/mobile_api.py`,
 dan contoh request ada di `API_Postman_Collection.json`.
 
 > ⚠️ `.env` dan `service-account.json` berisi rahasia. Keduanya sudah ada di `.gitignore`, jadi jangan dibagikan.
+
+## Latihan §7
+
+- **7a — Filter angkatan:** halaman Data User memiliki pilihan angkatan. Pilihan tersebut dikirim sebagai query `GET /api/users?angkatan=2022`.
+- **7b — Kirim per prodi:** `POST /api/notifications` menerima `target_type: "prodi"` dan field `prodi`. Web admin menyediakan pilihan prodi pada halaman Kirim Notifikasi dan menampilkan target prodi pada Riwayat.
+- **7c — Kotak masuk user:** `GET /api/users/<id>/notifications` mengembalikan riwayat notifikasi milik user. Hasilnya ditampilkan pada form Ubah User di halaman Data User.
+
+Database lama perlu disesuaikan sebelum memakai target prodi:
+
+```sql
+ALTER TABLE notifications
+MODIFY target_type ENUM('user', 'all', 'topic', 'prodi') NOT NULL;
+```
+
+## Pengujian
+
+| No | Pengujian | Hasil yang diharapkan | Status |
+|---|---|---|---|
+| 1 | Buka Data User, pilih angkatan 2022 | Hanya Andi Wijaya dan Rina Lestari yang tampil | Belum dites |
+| 2 | Kirim notifikasi ke prodi Sistem Informasi | `recipient_count` bernilai 2 | Belum dites |
+| 3 | Kirim notifikasi tanpa field `prodi` | API mengembalikan status 422 | Belum dites |
+| 4 | Buka `GET /api/users/<id>/notifications` | Riwayat notifikasi user tampil | Belum dites |
+| 5 | Buka form Ubah User | Kotak masuk user tampil di form | Belum dites |
