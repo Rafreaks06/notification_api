@@ -39,6 +39,10 @@
         </div>
         <label><input type="checkbox" id="fActive" style="width:auto"> Akun aktif</label>
         <p class="muted" id="fDevices"></p>
+        <div id="fNotifWrap" hidden>
+            <b>Notifikasi diterima</b>
+            <ul id="fNotif" class="muted"></ul>
+        </div>
         <button type="submit">Simpan</button>
         <button type="button" class="secondary" id="btnCancel">Batal</button>
         <button type="button" class="danger" id="btnDelete">Hapus User</button>
@@ -95,6 +99,16 @@ async function openUser(id) {
     $('fActive').checked = u.is_active;
     $('fDevices').textContent = `${u.devices.length} device · menerima ${u.notification_stats.received} notifikasi, ` +
         `${u.notification_stats.read_count} sudah dibaca`;
+    // Bonus latihan (c): tampilkan kotak masuk user di form Ubah User
+    $('fNotifWrap').hidden = true;
+    $('fNotif').innerHTML = '';
+    try {
+        const { data: notifs } = await api('GET', `/api/users/${id}/notifications`);
+        $('fNotif').innerHTML = notifs.length ? notifs.map(n => `
+            <li>${esc(n.title)} — ${n.is_read ? '<span class="badge green">dibaca</span>' : '<span class="badge">belum dibaca</span>'}</li>`).join('')
+            : '<li class="muted">Belum ada notifikasi</li>';
+        $('fNotifWrap').hidden = false;
+    } catch (e) { /* endpoint belum ada di server lama — abaikan */ }
     $('editMsg').hidden = true;
     $('editCard').hidden = false;
     $('editCard').scrollIntoView({ behavior: 'smooth' });
