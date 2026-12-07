@@ -52,3 +52,29 @@ pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background:
   .row { grid-template-columns: 1fr; }
   .key-box input { width: 130px; }
 }
+
+/* Rapihan tampilan web admin */
+body { line-height: 1.5; }
+header { position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+main { width: 100%; }
+.card, .stat { border: 1px solid #dbe4ef; }
+input:focus, textarea:focus, select:focus {
+  outline: 3px solid rgba(46,117,182,.22);
+  border-color: #2e75b6;
+}
+button { transition: filter .15s ease, transform .15s ease; }
+button:active { transform: translateY(1px); }
+.table-wrap { border: 1px solid #e3e7ee; border-radius: 10px; }
+tbody tr:last-child td { border-bottom: 0; }
+.badge { font-weight: 600; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  header { align-items: stretch; }
+  header h1 { width: 100%; }
+  nav { order: 3; width: 100%; }
+  .key-box { flex: 1; }
+  .key-box input { flex: 1; width: auto; }
+  main { margin: 14px auto; padding: 0 10px; }
+  .card { padding: 16px; border-radius: 10px; }
+  .toolbar input, .toolbar select { flex-basis: 100%; }
+}
