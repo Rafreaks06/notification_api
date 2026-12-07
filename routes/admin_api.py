@@ -7,6 +7,7 @@ Semua endpoint di sini wajib header:  X-API-Key: <ADMIN_API_KEY dari .env>
 | GET    | /api/stats                  | ringkasan jumlah data                       |
 | GET    | /api/users                  | daftar user (?search=&prodi=&role=&angkatan=)|
 | GET    | /api/users/<id>             | detail user + device + statistik            |
+| GET    | /api/users/<id>/notifications | kotak masuk user + status baca          |
 | PUT    | /api/users/<id>             | ubah data user (termasuk role & is_active)  |
 | DELETE | /api/users/<id>             | hapus user                                  |
 | GET    | /api/prodi                  | daftar prodi yang ada (untuk dropdown)      |
@@ -96,6 +97,23 @@ def get_user(user_id):
         (user_id,),
     )
     return ok(user)
+
+
+@bp.get("/users/<int:user_id>/notifications")
+def list_user_notifications(user_id):
+    """Kotak masuk seorang user: daftar notifikasi + status baca.
+    Latihan (c) — JOIN notification_recipients dengan notifications."""
+    if query_one("SELECT id FROM users WHERE id = %s", (user_id,)) is None:
+        return error("User tidak ditemukan", 404)
+    rows = query_all(
+        "SELECT n.*, r.is_read, r.read_at "
+        "FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id "
+        "WHERE r.user_id = %s ORDER BY n.created_at DESC, n.id DESC",
+        (user_id,),
+    )
+    for r in rows:
+        r.pop("fcm_response", None)  # terlalu panjang untuk daftar
+    return ok([clean_notification(r) for r in rows], total=len(rows))
 
 
 @bp.put("/users/<int:user_id>")
