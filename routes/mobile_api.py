@@ -14,6 +14,7 @@ dan hanya bisa mengakses data MILIK user yang login ("me").
 | GET    | /api/me/notifications                  | kotak masuk notifikasi          |
 | PATCH  | /api/me/notifications/<id>/read        | tandai satu notifikasi dibaca   |
 | PATCH  | /api/me/notifications/read-all         | tandai semua dibaca             |
+| DELETE | /api/me/notifications/<id>             | hapus dari kotak masuk          |
 """
 from flask import Blueprint, g, request
 from pymysql.err import IntegrityError
@@ -83,7 +84,7 @@ def update_profile():
     if not isinstance(body, dict):
         return error("Body harus JSON object", 400)
 
-    data, errors = validate_profile(body)
+    data, errors = validate_profile(body, validate_prodi=True)
     if errors:
         return error("Data tidak valid", 422, errors)
     if not data:
@@ -194,3 +195,24 @@ def mark_all_read():
         (g.user["id"],),
     )
     return ok({"updated": changed}, f"{changed} notifikasi ditandai dibaca")
+
+
+@bp.delete("/notifications/<int:notification_id>")
+@require_firebase_user
+def delete_my_notification(notification_id):
+    """Hapus notifikasi dari kotak masuk user yang login.
+
+    Yang dihapus hanya baris notification_recipients milik user ini,
+    bukan baris notifications, agar penerima lain tidak ikut kehilangan
+    notifikasi yang sama.
+    """
+    if g.user is None:
+        return _need_login_first()
+    deleted = execute(
+        "DELETE FROM notification_recipients "
+        "WHERE notification_id = %s AND user_id = %s",
+        (notification_id, g.user["id"]),
+    )
+    if not deleted:
+        return error("Notifikasi tidak ditemukan", 404)
+    return ok(None, "Notifikasi dihapus")

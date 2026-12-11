@@ -27,6 +27,7 @@ from config import Config
 from db import close_db
 from responses import error, ok
 from routes import admin_api, mobile_api, web
+from routes.helpers import PRODI_LIST
 
 
 class JSONProvider(DefaultJSONProvider):
@@ -55,6 +56,12 @@ app.register_blueprint(web.bp)
 def health():
     """Endpoint paling sederhana untuk cek apakah server hidup (tanpa auth)."""
     return ok({"status": "up", "server_time": datetime.now()}, "Server berjalan")
+
+
+@app.get("/api/prodi-list")
+def prodi_list():
+    """Daftar program studi tetap untuk dropdown Flutter (tanpa auth)."""
+    return ok(list(PRODI_LIST))
 
 
 # ------------------------------------------------------------------

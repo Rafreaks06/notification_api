@@ -10,6 +10,11 @@ USER_FIELDS = (
 PHONE_RE = re.compile(r"^[0-9+\-\s]{8,20}$")
 NIM_RE = re.compile(r"^[0-9A-Za-z]{5,20}$")
 ROLES = ("mahasiswa", "dosen", "admin")
+PRODI_LIST = (
+    "Teknik Informatika",
+    "Sistem Informasi",
+    "Teknik Komputer",
+)
 
 
 def clean_user(row: dict | None) -> dict | None:
@@ -28,7 +33,9 @@ def clean_notification(row: dict) -> dict:
     return row
 
 
-def validate_profile(body: dict, admin: bool = False) -> tuple[dict, dict]:
+def validate_profile(
+    body: dict, admin: bool = False, validate_prodi: bool = False
+) -> tuple[dict, dict]:
     """Validasi field profil. Mengembalikan (data_bersih, errors).
     Hanya field yang DIKIRIM yang ikut diubah (partial update)."""
     allowed = ["name", "nim", "prodi", "angkatan", "phone"]
@@ -50,6 +57,9 @@ def validate_profile(body: dict, admin: bool = False) -> tuple[dict, dict]:
         errors["nim"] = "NIM 5-20 karakter, hanya huruf/angka"
     if data.get("phone") is not None and not PHONE_RE.match(str(data["phone"])):
         errors["phone"] = "Nomor HP tidak valid"
+    if validate_prodi and data.get("prodi") is not None:
+        if data["prodi"] not in PRODI_LIST:
+            errors["prodi"] = "Program studi tidak ada di daftar"
     if data.get("angkatan") is not None:
         try:
             data["angkatan"] = int(data["angkatan"])
