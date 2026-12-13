@@ -203,19 +203,37 @@ def get_notification(notification_id):
     return ok(notif)
 
 
+def _devices_for_users(user_ids: list[int]) -> list[dict]:
+    """Ambil semua device milik user-user tertentu (dipakai target user/all/prodi)."""
+    if not user_ids:
+        return []
+    placeholders = ", ".join(["%s"] * len(user_ids))
+    return query_all(
+        "SELECT d.id, d.fcm_token, u.email "
+        "FROM devices d JOIN users u ON u.id = d.user_id "
+        f"WHERE d.user_id IN ({placeholders}) ORDER BY d.id",
+        user_ids,
+    )
+
+
 @bp.post("/notifications")
 def send_notification():
     """Body JSON:
     {
-      "target_type": "user" | "all" | "topic" | "prodi",
+      "target_type": "user" | "all" | "topic" | "prodi" | "devices",
       "user_id": 1,            ← wajib jika target_type = "user"
       "topic": "kelas",        ← wajib jika target_type = "topic"
       "prodi": "Sistem Informasi", ← wajib jika target_type = "prodi"
+      "device_ids": [1, 2, 3], ← wajib jika target_type = "devices"
       "title": "Judul",
       "body": "Isi pesan",
       "image": "https://...",  ← opsional
       "data": {"kategori": "pengumuman"}   ← opsional
     }
+
+    Khusus target_type "devices", backend mengambil FCM token dari database
+    berdasarkan device_ids. Token tidak perlu (dan tidak sebaiknya) ditempel
+    di web admin, jadi token tetap tersembunyi dari browser.
     """
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
@@ -229,8 +247,8 @@ def send_notification():
     data = body.get("data") or {}
 
     errors = {}
-    if target_type not in ("user", "all", "topic", "prodi"):
-        errors["target_type"] = "Harus 'user', 'all', 'topic', atau 'prodi'"
+    if target_type not in ("user", "all", "topic", "prodi", "devices"):
+        errors["target_type"] = "Harus 'user', 'all', 'topic', 'prodi', atau 'devices'"
     if not title:
         errors["title"] = "Judul wajib diisi"
     if not text:
@@ -243,25 +261,67 @@ def send_notification():
         errors["user_id"] = "user_id (angka) wajib diisi"
     if target_type == "prodi" and not str(body.get("prodi", "")).strip():
         errors["prodi"] = "Nama prodi wajib diisi"
+
+    device_ids: list[int] = []
+    if target_type == "devices":
+        raw_ids = body.get("device_ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            errors["device_ids"] = "Pilih minimal satu device"
+        else:
+            for value in raw_ids:
+                try:
+                    device_ids.append(int(value))
+                except (TypeError, ValueError):
+                    errors["device_ids"] = "device_ids harus berupa daftar angka"
+                    break
+            else:
+                # Buang duplikat, urutan tetap seperti pilihan user.
+                device_ids = list(dict.fromkeys(device_ids))
+                if len(device_ids) > 100:
+                    errors["device_ids"] = "Maksimal 100 device sekali kirim"
     if errors:
         return error("Data tidak valid", 422, errors)
 
-    # 2. TENTUKAN PENERIMA (untuk kotak masuk di database)
+    # 2. TENTUKAN PENERIMA (untuk kotak masuk) + DEVICE (untuk push FCM)
+    device_rows: list[dict] = []
     if target_type == "user":
         user = query_one("SELECT id, email FROM users WHERE id = %s", (body["user_id"],))
         if user is None:
             return error("User tujuan tidak ditemukan", 404)
         recipients, target = [user["id"]], user["email"]
+        device_rows = _devices_for_users(recipients)
     elif target_type == "prodi":
         prodi = str(body.get("prodi", "")).strip()
         recipients = [r["id"] for r in query_all(
             "SELECT id FROM users WHERE prodi = %s AND is_active = 1", (prodi,))]
         target = prodi
-    else:
-        # "all" dan "topic": semua user aktif dianggap penerima,
+        device_rows = _devices_for_users(recipients)
+    elif target_type == "topic":
+        # "topic": semua user aktif dianggap penerima di kotak masuk,
         # karena aplikasi otomatis subscribe ke topic "kelas".
         recipients = [r["id"] for r in query_all("SELECT id FROM users WHERE is_active = 1")]
-        target = body["topic"].strip() if target_type == "topic" else None
+        target = body["topic"].strip()
+    elif target_type == "devices":
+        placeholders = ", ".join(["%s"] * len(device_ids))
+        device_rows = query_all(
+            "SELECT d.id, d.fcm_token, d.user_id, u.email "
+            "FROM devices d JOIN users u ON u.id = d.user_id "
+            f"WHERE d.id IN ({placeholders}) ORDER BY d.id",
+            device_ids,
+        )
+        if not device_rows:
+            return error("Device tidak ditemukan", 404)
+        # Satu user bisa punya beberapa device; kotak masuk cukup satu baris.
+        recipients = sorted({d["user_id"] for d in device_rows})
+        target = f"{len(device_rows)} device"
+    else:  # all
+        recipients = [r["id"] for r in query_all("SELECT id FROM users WHERE is_active = 1")]
+        target = None
+        device_rows = _devices_for_users(recipients)
+
+    # Target user/all/prodi tanpa user aktif tidak perlu disimpan.
+    if target_type != "topic" and not recipients:
+        return error("Tidak ada user penerima untuk target ini", 404)
 
     # 3. SIMPAN NOTIFIKASI + PENERIMA
     notif_id = execute(
@@ -279,19 +339,14 @@ def send_notification():
     # notification_id ikut dikirim agar aplikasi bisa menandai "sudah dibaca"
     payload_data = {**data, "notification_id": notif_id}
     results, sent, failed = [], 0, 0
+    device_count = len(device_rows) if target_type != "topic" else 0
     try:
         if target_type == "topic":
             status, resp = fcm.send(fcm.build_message("topic", target, title, text, image, payload_data))
             results.append({"topic": target, "status": status, "response": resp})
             sent, failed = (1, 0) if status == 200 else (0, 1)
         else:
-            placeholders = ", ".join(["%s"] * len(recipients)) or "NULL"
-            devices = query_all(
-                f"SELECT d.id, d.fcm_token, u.email FROM devices d JOIN users u ON u.id = d.user_id "
-                f"WHERE d.user_id IN ({placeholders})",
-                recipients,
-            )
-            for dev in devices:
+            for dev in device_rows:
                 msg = fcm.build_message("token", dev["fcm_token"], title, text, image, payload_data)
                 status, resp = fcm.send(msg)
                 result = {"device_id": dev["id"], "email": dev["email"], "status": status}
@@ -318,6 +373,7 @@ def send_notification():
         {
             "id": notif_id,
             "recipient_count": len(recipients),
+            "device_count": device_count,
             "sent_count": sent,
             "failed_count": failed,
             "results": results,

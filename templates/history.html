@@ -24,6 +24,7 @@ function targetLabel(n) {
     if (n.target_type === 'user') return `👤 ${esc(n.target)}`;
     if (n.target_type === 'topic') return `📢 topic: ${esc(n.target)}`;
     if (n.target_type === 'prodi') return `🎓 prodi: ${esc(n.target)}`;
+    if (n.target_type === 'devices') return `📱 ${esc(n.target)}`;
     return '👥 semua user';
 }
 

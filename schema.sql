@@ -56,8 +56,8 @@ CREATE TABLE IF NOT EXISTS devices (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notifications (
     id            INT AUTO_INCREMENT PRIMARY KEY,
-    target_type   ENUM('user', 'all', 'topic', 'prodi') NOT NULL,
-    target        VARCHAR(255) NULL,          -- email user / nama topic
+    target_type   ENUM('user', 'all', 'topic', 'prodi', 'devices') NOT NULL,
+    target        VARCHAR(255) NULL,          -- email user / topic / prodi / "3 device"
     title         VARCHAR(255) NOT NULL,
     body          TEXT         NOT NULL,
     image_url     VARCHAR(500) NULL,

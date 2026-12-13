@@ -42,6 +42,16 @@ notification_api/
    mysql -u root < seed.sql
    ```
 2. **Konfigurasi**: salin `.env.example` menjadi `.env`, lalu isi `ADMIN_API_KEY`.
+
+   Di Linux dengan MariaDB yang memakai autentikasi `auth_socket`, siapkan
+   database dan user khusus lebih dulu:
+   ```bash
+   sudo mariadb < schema.sql
+   sudo mariadb -e "CREATE USER IF NOT EXISTS 'notif'@'localhost' IDENTIFIED BY 'notif123'; \
+     GRANT ALL PRIVILEGES ON campus_notification.* TO 'notif'@'localhost'; FLUSH PRIVILEGES;"
+   ```
+   Lalu isi `.env` dengan `DB_USER=notif` dan `DB_PASSWORD=notif123`
+   (ganti password sesuai keinginan).
 3. **Service account**: memakai `../notification_sender/service-account.json` (materi 7) secara otomatis,
    atau taruh `service-account.json` di folder ini.
 4. **Install & jalankan**:
@@ -49,6 +59,13 @@ notification_api/
    cd notification_api
    python -m venv venv
    venv\Scripts\activate          # Windows  (Linux/macOS: source venv/bin/activate)
+   pip install -r requirements.txt
+   python app.py
+   ```
+   Di Linux/macOS, perintah venv-nya:
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate
    pip install -r requirements.txt
    python app.py
    ```
@@ -87,9 +104,9 @@ docker compose up --build       # Ctrl+C untuk berhenti
 
 | Untuk | Header | Endpoint |
 |---|---|---|
-| Umum | – | `GET /api/health` |
+| Umum | – | `GET /api/health`, `GET /api/prodi-list` |
 | Web admin | `X-API-Key` | `GET /api/stats`, `GET/PUT/DELETE /api/users[/<id>]`, `GET /api/prodi`, `GET/DELETE /api/devices[/<id>]`, `GET/POST /api/notifications`, `GET /api/notifications/<id>`, `GET /api/users/<id>/notifications` |
-| Aplikasi | `Authorization: Bearer <Firebase ID token>` | `POST /api/me/login`, `GET/PUT /api/me`, `POST/DELETE /api/me/devices`, `GET /api/me/notifications`, `PATCH /api/me/notifications/<id>/read`, `PATCH /api/me/notifications/read-all` |
+| Aplikasi | `Authorization: Bearer <Firebase ID token>` | `POST /api/me/login`, `GET/PUT /api/me`, `POST/DELETE /api/me/devices`, `GET /api/me/notifications`, `PATCH /api/me/notifications/<id>/read`, `PATCH /api/me/notifications/read-all`, `DELETE /api/me/notifications/<id>` |
 
 Rincian tiap endpoint ada di docstring `routes/admin_api.py` dan `routes/mobile_api.py`,
 dan contoh request ada di `API_Postman_Collection.json`.
@@ -102,11 +119,39 @@ dan contoh request ada di `API_Postman_Collection.json`.
 - **7b — Kirim per prodi:** `POST /api/notifications` menerima `target_type: "prodi"` dan field `prodi`. Web admin menyediakan pilihan prodi pada halaman Kirim Notifikasi dan menampilkan target prodi pada Riwayat.
 - **7c — Kotak masuk user:** `GET /api/users/<id>/notifications` mengembalikan riwayat notifikasi milik user. Hasilnya ditampilkan pada form Ubah User di halaman Data User.
 
-Database lama perlu disesuaikan sebelum memakai target prodi:
+## Latihan §9
+
+- **Hapus notifikasi dari aplikasi:** `DELETE /api/me/notifications/<id>` menghapus satu baris `notification_recipients` milik user yang login. Notifikasi user lain tidak ikut terhapus.
+- **Daftar prodi untuk dropdown:** `GET /api/prodi-list` mengembalikan daftar prodi tetap tanpa autentikasi. Aplikasi memakainya untuk dropdown di halaman Profil.
+
+## Kirim ke beberapa device
+
+Selain `user`, `all`, `topic`, dan `prodi`, `POST /api/notifications` menerima
+`target_type: "devices"`. Backend mengambil FCM token langsung dari tabel
+`devices`, jadi token tidak perlu ditempel di browser.
+
+```json
+{
+  "target_type": "devices",
+  "device_ids": [1, 2, 3],
+  "title": "Halo 3 emulator",
+  "body": "Notifikasi ini dikirim ke device yang dipilih.",
+  "data": { "kategori": "pengumuman" }
+}
+```
+
+- `device_ids` wajib berisi minimal satu ID dari `GET /api/devices`.
+- Satu user boleh punya beberapa device. Kotak masuk tetap satu baris per user,
+  sedangkan push dikirim ke setiap device yang dipilih.
+- Respons menambahkan `device_count` (jumlah device tujuan) di samping
+  `recipient_count` (jumlah user penerima).
+- Device dengan token mati dihapus otomatis, sama seperti mode lain.
+
+Database lama perlu disesuaikan sebelum memakai target prodi atau beberapa device:
 
 ```sql
 ALTER TABLE notifications
-MODIFY target_type ENUM('user', 'all', 'topic', 'prodi') NOT NULL;
+MODIFY target_type ENUM('user', 'all', 'topic', 'prodi', 'devices') NOT NULL;
 ```
 
 ## Pengujian
@@ -118,3 +163,9 @@ MODIFY target_type ENUM('user', 'all', 'topic', 'prodi') NOT NULL;
 | 3 | Kirim notifikasi tanpa field `prodi` | API mengembalikan status 422 | Belum dites |
 | 4 | Buka `GET /api/users/<id>/notifications` | Riwayat notifikasi user tampil | Belum dites |
 | 5 | Buka form Ubah User | Kotak masuk user tampil di form | Belum dites |
+| 6 | Kirim ke 3 device terpilih | `device_count` 3, `sent_count` 3, `failed_count` 0 | Belum dites |
+| 7 | Kirim `target_type: "devices"` tanpa `device_ids` | API mengembalikan status 422 | Belum dites |
+| 8 | Kirim ke `device_ids` yang tidak ada | API mengembalikan status 404 | Belum dites |
+
+Hasil pengujian aplikasi + screenshot ada di repo `mobile8`:
+<https://github.com/Rafreaks06/mobile8/blob/Tugas/docs/pengujian/PENGUJIAN-MULTI-DEVICE.md>

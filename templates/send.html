@@ -17,6 +17,7 @@
             <option value="all">Semua user (setiap device)</option>
             <option value="topic">Topic FCM</option>
             <option value="prodi">Satu prodi</option>
+            <option value="devices">Beberapa device (pilih)</option>
         </select>
 
         <div id="userBox">
@@ -31,6 +32,16 @@
         <div id="prodiBox" hidden>
             <label>Pilih prodi</label>
             <select id="prodi"><option value="">Memuat...</option></select>
+        </div>
+        <div id="devicesBox" hidden>
+            <label>Pilih device</label>
+            <div class="toolbar">
+                <button type="button" class="small secondary" id="selectAllDevices">Pilih semua</button>
+                <button type="button" class="small secondary" id="clearDevices">Kosongkan</button>
+                <span class="muted" id="deviceCount">0 device dipilih</span>
+            </div>
+            <div id="deviceList" class="check-list muted">Memuat device...</div>
+            <small class="muted">Token FCM diambil dari database, jadi token tidak dikirim lewat browser.</small>
         </div>
 
         <div class="row">
@@ -88,6 +99,40 @@ async function loadUsers() {
         : '<option value="">Belum ada user</option>';
 }
 
+function selectedDeviceIds() {
+    return [...document.querySelectorAll('.device-check:checked')].map(el => Number(el.value));
+}
+
+function updateDeviceCount() {
+    const total = document.querySelectorAll('.device-check').length;
+    $('deviceCount').textContent = `${selectedDeviceIds().length} dari ${total} device dipilih`;
+}
+
+async function loadDevices() {
+    const { data } = await api('GET', '/api/devices');
+    $('deviceList').innerHTML = data.length
+        ? data.map(d => `
+            <label class="check-row">
+                <input type="checkbox" class="device-check" value="${d.id}">
+                <span>
+                    <b>${esc(d.user_name || d.user_email)}</b>
+                    <small class="muted">${esc(d.platform)} · ${esc(d.device_name || 'tanpa nama')} · ${esc(d.fcm_token_short)}</small>
+                </span>
+            </label>`).join('')
+        : '<span class="muted">Belum ada device. Login dari aplikasi Flutter dulu.</span>';
+    updateDeviceCount();
+}
+
+$('deviceList').addEventListener('change', updateDeviceCount);
+$('selectAllDevices').addEventListener('click', () => {
+    document.querySelectorAll('.device-check').forEach(el => { el.checked = true; });
+    updateDeviceCount();
+});
+$('clearDevices').addEventListener('click', () => {
+    document.querySelectorAll('.device-check').forEach(el => { el.checked = false; });
+    updateDeviceCount();
+});
+
 function parseData(text) {
     const data = {};
     text.split('\n').forEach(line => {
@@ -101,6 +146,7 @@ $('targetType').addEventListener('change', (e) => {
     $('userBox').hidden = e.target.value !== 'user';
     $('topicBox').hidden = e.target.value !== 'topic';
     $('prodiBox').hidden = e.target.value !== 'prodi';
+    $('devicesBox').hidden = e.target.value !== 'devices';
 });
 
 $('sendForm').addEventListener('submit', async (e) => {
@@ -115,6 +161,13 @@ $('sendForm').addEventListener('submit', async (e) => {
     if (payload.target_type === 'user') payload.user_id = Number($('userId').value);
     if (payload.target_type === 'topic') payload.topic = $('topic').value;
     if (payload.target_type === 'prodi') payload.prodi = $('prodi').value;
+    if (payload.target_type === 'devices') {
+        payload.device_ids = selectedDeviceIds();
+        if (!payload.device_ids.length) {
+            showMessage($('result'), 'Pilih minimal satu device dulu.', 'err');
+            return;
+        }
+    }
 
     $('sendBtn').disabled = true;
     $('reqJson').textContent = JSON.stringify(payload, null, 2);
@@ -123,8 +176,9 @@ $('sendForm').addEventListener('submit', async (e) => {
         const res = await api('POST', '/api/notifications', payload);
         $('resJson').textContent = JSON.stringify(res, null, 2);
         const d = res.data;
+        const deviceInfo = payload.target_type === 'topic' ? '' : ` · Device: ${d.device_count}`;
         showMessage($('result'),
-            `${res.message}. Penerima: ${d.recipient_count} user · Push berhasil: ${d.sent_count} · gagal: ${d.failed_count}`,
+            `${res.message}. Penerima: ${d.recipient_count} user${deviceInfo} · Push berhasil: ${d.sent_count} · gagal: ${d.failed_count}`,
             d.failed_count ? 'err' : 'ok');
         loadStats();
     } catch (err) {
@@ -135,6 +189,6 @@ $('sendForm').addEventListener('submit', async (e) => {
     }
 });
 
-Promise.all([loadStats(), loadUsers(), loadProdi()]).catch(showGlobalError);
+Promise.all([loadStats(), loadUsers(), loadProdi(), loadDevices()]).catch(showGlobalError);
 </script>
 {% endblock %}
