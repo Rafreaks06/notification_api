@@ -48,9 +48,16 @@ def login():
     picture = claims.get("picture")
 
     if g.user is None:
+        # ON DUPLICATE KEY: aplikasi bisa memanggil /login lebih dari sekali
+        # secara bersamaan (Dashboard + Inbox). Tanpa ini INSERT kedua
+        # gagal dengan "Duplicate entry ... for key 'firebase_uid'" (500).
         execute(
             "INSERT INTO users (firebase_uid, email, name, photo_url, last_login_at) "
-            "VALUES (%s, %s, %s, %s, NOW())",
+            "VALUES (%s, %s, %s, %s, NOW()) "
+            "ON DUPLICATE KEY UPDATE email = VALUES(email), "
+            "name = COALESCE(users.name, VALUES(name)), "
+            "photo_url = COALESCE(users.photo_url, VALUES(photo_url)), "
+            "last_login_at = NOW()",
             (uid, email, name, picture),
         )
         status, message = 201, "User baru terdaftar"

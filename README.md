@@ -163,9 +163,9 @@ MODIFY target_type ENUM('user', 'all', 'topic', 'prodi', 'devices') NOT NULL;
 | 3 | Kirim notifikasi tanpa field `prodi` | API mengembalikan status 422 | Belum dites |
 | 4 | Buka `GET /api/users/<id>/notifications` | Riwayat notifikasi user tampil | Belum dites |
 | 5 | Buka form Ubah User | Kotak masuk user tampil di form | Belum dites |
-| 6 | Kirim ke 3 device terpilih | `device_count` 3, `sent_count` 3, `failed_count` 0 | Belum dites |
-| 7 | Kirim `target_type: "devices"` tanpa `device_ids` | API mengembalikan status 422 | Belum dites |
-| 8 | Kirim ke `device_ids` yang tidak ada | API mengembalikan status 404 | Belum dites |
+| 6 | Kirim ke 3 device terpilih | `device_count` 3, `sent_count` 3, `failed_count` 0 | Lulus (13 Des 2026, notifikasi id 6) |
+| 7 | Kirim `target_type: "devices"` tanpa `device_ids` | API mengembalikan status 422 | Lulus |
+| 8 | Kirim ke `device_ids` yang tidak ada | API mengembalikan status 404 | Lulus |
 
 Hasil pengujian aplikasi + screenshot ada di repo `mobile8`:
 <https://github.com/Rafreaks06/mobile8/blob/Tugas/docs/pengujian/PENGUJIAN-MULTI-DEVICE.md>
