@@ -25,6 +25,7 @@ class Config:
     DB_USER = os.getenv("DB_USER", "root")
     DB_PASSWORD = os.getenv("DB_PASSWORD", "")
     DB_NAME = os.getenv("DB_NAME", "campus_notification")
+    DB_SSL = os.getenv("DB_SSL", "0") == "1"  # wajib untuk MySQL cloud (TiDB/Aiven)
 
     ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
 

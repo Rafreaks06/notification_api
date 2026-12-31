@@ -20,6 +20,8 @@ def get_db():
             charset="utf8mb4",
             cursorclass=pymysql.cursors.DictCursor,  # hasil query berupa dict
             autocommit=True,
+            # MySQL cloud (Render) mewajibkan TLS; lokal tidak.
+            ssl={"ssl": {}} if Config.DB_SSL else None,
         )
     return g.db
 
