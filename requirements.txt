@@ -3,3 +3,4 @@ pymysql>=1.1
 python-dotenv>=1.0
 google-auth>=2.20
 requests>=2.31
+gunicorn>=22.0

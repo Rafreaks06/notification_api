@@ -1,0 +1,27 @@
+# Render Blueprint — deploy backend UAS (notification_api) ke Render.
+# Rahasia TIDAK ditulis di file ini: nilai DB_PASSWORD / ADMIN_API_KEY /
+# secret file service-account.json diisi di dashboard Render.
+# File service-account.json di-upload manual lewat dashboard:
+#   Settings -> Secret Files -> nama "service-account.json"
+# lalu env SERVICE_ACCOUNT_FILE diarahkan ke /etc/secrets/service-account.json
+services:
+  - type: web
+    name: mobile8-notification-api
+    env: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: campus_notification
+      - key: ADMIN_API_KEY
+        sync: false
+      - key: SERVICE_ACCOUNT_FILE
+        value: /etc/secrets/service-account.json

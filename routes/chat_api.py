@@ -7,6 +7,8 @@ Semua endpoint wajib header:  Authorization: Bearer <Firebase ID Token>
 | GET    | /api/me/contacts?search=                  | daftar user yang bisa diajak chat      |
 | GET    | /api/me/chats                             | daftar percakapan saya (+ belum dibaca)|
 | POST   | /api/me/chats                             | buka / buat chat dengan user lain      |
+| POST   | /api/me/chats/group                       | buat chat grup (title + user_ids)      |
+| GET    | /api/me/chats/<id>/members                | anggota percakapan (info grup)         |
 | GET    | /api/me/chats/<id>/messages               | ambil pesan (?after_id= / ?before_id=) |
 | POST   | /api/me/chats/<id>/messages               | kirim pesan                            |
 | PATCH  | /api/me/chats/<id>/read                   | tandai sudah dibaca (centang biru)     |
@@ -162,6 +164,8 @@ def _load_chats(chat_id: int | None = None, only_with_messages: bool = True) -> 
     rows = query_all(
         "SELECT c.id, c.type, c.title, c.created_at, "
         "  m.id AS last_id, m.sender_id AS last_sender_id, m.body AS last_body, "
+        "  (SELECT COALESCE(u.name, u.email) FROM messages mx JOIN users u ON u.id = mx.sender_id "
+        "   WHERE mx.id = m.id) AS last_sender_name, "
         "  m.client_id AS last_client_id, m.created_at AS last_created_at, "
         "  (SELECT COUNT(*) FROM messages x WHERE x.conversation_id = c.id "
         "     AND x.id > me.last_read_message_id AND x.sender_id <> me.user_id) AS unread_count "
@@ -201,6 +205,7 @@ def _load_chats(chat_id: int | None = None, only_with_messages: bool = True) -> 
                 "id": r["last_id"],
                 "conversation_id": r["id"],
                 "sender_id": r["last_sender_id"],
+                "sender_name": r.get("last_sender_name"),
                 "body": r["last_body"],
                 "client_id": r["last_client_id"],
                 "created_at": r["last_created_at"],
@@ -294,6 +299,68 @@ def open_chat():
 
     chat = _load_chats(chat_id, only_with_messages=False)[0]
     return ok(chat, message, status)
+
+
+@bp.post("/chats/group")
+@require_firebase_user
+def create_group_chat():
+    """[Ketentuan tambahan UAS] Buat chat grup.
+    Body: {"title": "Tim UAS", "user_ids": [7, 9]} — pembuat otomatis anggota.
+      - title wajib 1–100 karakter, user_ids minimal 2 user lain (dedupe,
+        diri sendiri dibuang), semua harus user aktif yang terdaftar.
+    Mengembalikan percakapan grup (201) dengan member_count. Pesan pertama
+    dikirim lewat POST /chats/<id>/messages seperti chat biasa."""
+    if g.user is None:
+        return _need_login_first()
+    body = request.get_json(silent=True) or {}
+    title = str(body.get("title") or "").strip()
+    if not 1 <= len(title) <= 100:
+        return error("Data tidak valid", 422, {"title": "Judul grup wajib 1–100 karakter"})
+    raw_ids = body.get("user_ids")
+    if not isinstance(raw_ids, list) or not all(isinstance(x, int) for x in raw_ids):
+        return error("Data tidak valid", 422, {"user_ids": "Wajib daftar id user (angka)"})
+    member_ids = sorted({x for x in raw_ids if x != g.user["id"]})
+    if len(member_ids) < 2:
+        return error("Data tidak valid", 422,
+                     {"user_ids": "Grup butuh minimal 2 anggota lain selain pembuat"})
+    found = {r["id"] for r in query_all(
+        f"SELECT id FROM users WHERE is_active = 1 AND id IN ({', '.join(['%s'] * len(member_ids))})",
+        member_ids,
+    )}
+    missing = [x for x in member_ids if x not in found]
+    if missing:
+        return error("User tujuan tidak ditemukan", 404, {"user_ids": f"ID tidak dikenal: {missing}"})
+
+    chat_id = execute(
+        "INSERT INTO conversations (type, title, created_by) VALUES ('group', %s, %s)",
+        (title, g.user["id"]),
+    )
+    all_ids = [g.user["id"], *member_ids]
+    execute(
+        "INSERT INTO conversation_members (conversation_id, user_id) VALUES "
+        + ", ".join(["(%s, %s)"] * len(all_ids)),
+        [v for uid in all_ids for v in (chat_id, uid)],
+    )
+    chat = _load_chats(chat_id, only_with_messages=False)[0]
+    return ok(chat, "Grup dibuat", 201)
+
+
+@bp.get("/chats/<int:chat_id>/members")
+@require_firebase_user
+def chat_members(chat_id):
+    """[Ketentuan tambahan UAS] Anggota satu percakapan (untuk info grup).
+    Khusus anggota chat; 404 untuk user luar."""
+    if g.user is None:
+        return _need_login_first()
+    if _membership(chat_id) is None:
+        return error("Chat tidak ditemukan", 404)
+    rows = query_all(
+        f"SELECT u.{CONTACT_FIELDS.replace(', ', ', u.')}, {_presence('u')} "
+        "FROM conversation_members cm JOIN users u ON u.id = cm.user_id "
+        "WHERE cm.conversation_id = %s ORDER BY COALESCE(u.name, u.email)",
+        (chat_id,),
+    )
+    return ok([_clean_person(r) for r in rows])
 
 
 # ================================================================
@@ -398,6 +465,7 @@ def send_message(chat_id):
         receivers,
         data={
             "type": "chat",
+            "chat_type": chat["type"],
             "chat_id": chat_id,
             "message_id": message_id,
             "sender_id": g.user["id"],
