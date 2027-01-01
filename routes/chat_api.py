@@ -171,7 +171,10 @@ def _load_chats(chat_id: int | None = None, only_with_messages: bool = True) -> 
         "     AND x.id > me.last_read_message_id AND x.sender_id <> me.user_id) AS unread_count "
         "FROM conversation_members me "
         "JOIN conversations c ON c.id = me.conversation_id "
-        "LEFT JOIN messages m ON m.id = (SELECT MAX(id) FROM messages WHERE conversation_id = c.id) "
+        # TiDB tidak mendukung subquery di JOIN ON — pakai derived table agregat.
+        "LEFT JOIN (SELECT conversation_id, MAX(id) AS max_id FROM messages GROUP BY conversation_id) mv "
+        "  ON mv.conversation_id = c.id "
+        "LEFT JOIN messages m ON m.id = mv.max_id "
         f"WHERE {where} "
         "ORDER BY COALESCE(m.created_at, c.created_at) DESC, c.id DESC",
         params,
